@@ -206,8 +206,34 @@ public class PbapClientService extends ProfileService {
                     }
                     // HFP client stores entries in calllog.db by BD_ADDR and component name
                     removeHfpCallLog(device.getAddress(), context);
+                } else if (newState == BluetoothProfile.STATE_CONNECTED) {
+                    autoConnectPbap(device);
                 }
             }
+        }
+    }
+
+    /**
+     * EulerOS has no CarService to drive car-side profile connections, so nothing would ever
+     * connect PBAP and the phonebook would only download from the dialer's Download button.
+     * Connect it as soon as the phone's HFP link is up instead, for new and already-paired
+     * phones alike. A phone whose PBAP priority was explicitly turned off is left alone.
+     */
+    private void autoConnectPbap(BluetoothDevice device) {
+        if (device == null) {
+            return;
+        }
+        int priority = getPriority(device);
+        if (priority == BluetoothProfile.PRIORITY_OFF) {
+            Log.i(TAG, "HFP connected, PBAP turned off for " + device + ", not downloading");
+            return;
+        }
+        if (priority == BluetoothProfile.PRIORITY_UNDEFINED) {
+            setPriority(device, BluetoothProfile.PRIORITY_ON);
+        }
+        if (getConnectionState(device) == BluetoothProfile.STATE_DISCONNECTED) {
+            Log.i(TAG, "HFP connected, auto-connecting PBAP to " + device);
+            connect(device);
         }
     }
 
